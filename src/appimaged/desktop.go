@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/probonopd/go-appimage/internal/desktopoverrides"
 	"github.com/probonopd/go-appimage/internal/helpers"
 	"gopkg.in/ini.v1"
 )
@@ -132,7 +133,7 @@ func buildExecString(origExec, appimagedPath, appImagePath string) string {
 // Call this with "go" because we have intentional delay in here (we are waiting for
 // external thumbnailers to complete), which means it does not return
 // for a while
-func writeDesktopFile(ai AppImage) error {
+func writeDesktopFile(ai AppImage, override *desktopoverrides.Override) error {
 
 	// log.Println(md5s)
 	// XDG directories
@@ -329,6 +330,12 @@ func writeDesktopFile(ai AppImage) error {
 
 	as := strings.Join(actions, ";")
 	cfg.Section("Desktop Entry").Key("Actions").SetValue(as)
+
+	// Only the locally selected override can supply this checksum.
+	cfg.Section("Desktop Entry").DeleteKey(desktopOverrideChecksumKey)
+	if err := applyDesktopOverride(cfg, override); err != nil {
+		log.Printf("desktop override %s: %v", override.Filename, err)
+	}
 
 	if *verbosePtr {
 		log.Println("desktop: Saving to", ai.desktopfilepath)
