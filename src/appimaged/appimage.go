@@ -106,6 +106,7 @@ func (ai AppImage) _integrate() error {
 	}
 
 	ai.setExecBit()
+	override := findDesktopOverride(ai)
 
 	// For performance reasons, we stop working immediately
 	// in case a desktop file already exists at that location
@@ -115,7 +116,7 @@ func (ai AppImage) _integrate() error {
 		if desktopFileInfo, err := os.Stat(ai.desktopfilepath); err == nil {
 			if appImageInfo, err := os.Stat(ai.Path); err == nil {
 				diff := desktopFileInfo.ModTime().Sub(appImageInfo.ModTime())
-				if diff > (time.Duration(0) * time.Second) {
+				if diff > 0 && desktopOverrideUpToDate(ai.desktopfilepath, override) {
 					// Do nothing if the desktop file is already newer than the AppImage file
 					// but subscribe
 					// if CheckIfConnectedToNetwork() {
@@ -134,7 +135,7 @@ func (ai AppImage) _integrate() error {
 	// 	return
 	// }
 
-	err := writeDesktopFile(ai) // Do not run with "go" as it would interfere with extractDirIconAsThumbnail
+	err := writeDesktopFile(ai, override) // Do not run with "go" as it would interfere with extractDirIconAsThumbnail
 	if err != nil {
 		return err
 	}
