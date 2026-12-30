@@ -354,14 +354,26 @@ func isWritable(path string) bool {
 	return unix.Access(path, unix.W_OK) == nil
 }
 
-// Really ugly workaround for
+// go-ini wraps values containing # or ; in backticks and values containing
+// a backtick in triple quotes. Remove only the wrappers around whole values.
 // https://github.com/go-ini/ini/issues/90
 func fixDesktopFile(input []byte) []byte {
-	var output []byte
-	if bytes.Contains(input, []byte("=`")) {
-		output = bytes.Replace(input, []byte("=`"), []byte("="), -1)
-		output = bytes.Replace(output, []byte("`\n"), []byte("\n"), -1)
+	lines := bytes.Split(input, []byte("\n"))
+	for i, line := range lines {
+		key, value, ok := bytes.Cut(line, []byte("="))
+		if !ok || len(key) == 0 || key[0] == '#' || key[0] == ';' {
+			continue
+		}
+		switch {
+		case len(value) >= 2 && value[0] == '`' && value[len(value)-1] == '`':
+			value = value[1 : len(value)-1]
+		case len(value) >= 6 && bytes.HasPrefix(value, []byte(`"""`)) &&
+			bytes.HasSuffix(value, []byte(`"""`)) && bytes.IndexByte(value, '`') >= 0:
+			value = value[3 : len(value)-3]
+		default:
+			continue
+		}
+		lines[i] = bytes.Join([][]byte{key, value}, []byte("="))
 	}
-	output = bytes.ReplaceAll(output, []byte("；"), []byte(";"))
-	return output
+	return bytes.ReplaceAll(bytes.Join(lines, []byte("\n")), []byte("；"), []byte(";"))
 }
